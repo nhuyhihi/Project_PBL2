@@ -72,7 +72,7 @@ bool isPathValid(const Graph& g, const PathResult& path, bool onlyBuilt,
 
 RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
                               int source, int destination,
-                              const WeightFn& weight, bool onlyBuilt) {
+                              const HopWeightFn& weight, bool onlyBuilt) {
     RerouteResult r;
 
     // 1. Đường cũ còn đi được -> giữ nguyên (dây đứt nằm ngoài đường đi)
@@ -108,11 +108,19 @@ RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
     return r;
 }
 
+RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
+                              int source, int destination,
+                              const WeightFn& weight, bool onlyBuilt) {
+    return rerouteIfNeeded(g, oldPath, source, destination,
+                           [&weight](const Edge& e, const Node&) { return weight(e); },
+                           onlyBuilt);
+}
+
 // Xử lý sự kiện đứt / phục hồi cáp và lập báo cáo
 FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
                                  const PathResult& oldPath,
                                  int source, int destination,
-                                 const WeightFn& weight, bool onlyBuilt) {
+                                 const HopWeightFn& weight, bool onlyBuilt) {
     FailureReport rep;
     rep.edgeId  = edgeId;
     rep.oldPath = oldPath;
@@ -144,6 +152,15 @@ FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
     rep.pairs               = Connectivity::pairConnectivity(g, onlyBuilt);
 
     return rep;
+}
+
+FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
+                                 const PathResult& oldPath,
+                                 int source, int destination,
+                                 const WeightFn& weight, bool onlyBuilt) {
+    return handleFailureEvent(g, edgeId, up, oldPath, source, destination,
+                              [&weight](const Edge& e, const Node&) { return weight(e); },
+                              onlyBuilt);
 }
 
 void printFailureReport(const FailureReport& rep) {

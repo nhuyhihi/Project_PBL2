@@ -19,7 +19,7 @@ bool operator>(const State& a, const State& b) {
 
 } // namespace
 
-PathResult dijkstra(const Graph& g, int source, int destination, const WeightFn& weight, bool onlyBuilt) {
+PathResult dijkstra(const Graph& g, int source, int destination, const HopWeightFn& weight, bool onlyBuilt) {
     PathResult result;
 
     if (!g.hasNode(source) || !g.hasNode(destination)) return result;
@@ -52,7 +52,7 @@ PathResult dijkstra(const Graph& g, int source, int destination, const WeightFn&
             int v = g.otherEndpoint(cur.node, edgeId);
             if (v == -1 || visited[v]) continue;
 
-            double w = weight(e);
+            double w = weight(e, g.getNode(v));
             double newDist = dist[cur.node] + w;
 
             if (newDist < dist[v]) {
@@ -87,8 +87,12 @@ PathResult dijkstra(const Graph& g, int source, int destination, const WeightFn&
     return result;
 }
 
-PathResult dijkstra(const Graph& g, int source, int destination, const Packet& packet, bool onlyBuilt) {
-    return dijkstra(g, source, destination, [&packet](const Edge& e) {
-        return RoutingCost::calculateRoutingCost(packet, e);
+PathResult dijkstra(const Graph& g, int source, int destination, const WeightFn& weight, bool onlyBuilt) {
+    return dijkstra(g, source, destination, [&weight](const Edge& e, const Node&) {
+        return weight(e);
     }, onlyBuilt);
+}
+
+PathResult dijkstra(const Graph& g, int source, int destination, const Packet& packet, bool onlyBuilt) {
+    return dijkstra(g, source, destination, RoutingCost::makeHopWeightFn(packet), onlyBuilt);
 }

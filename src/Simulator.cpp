@@ -129,7 +129,7 @@ void Simulator::runScenarioSimulation(Graph& graph,
         const Graph snapshot = graph;
         for (const Packet& pkt : packets) {
             PathResult path = dijkstra(snapshot, pkt.source, pkt.destination,
-                                       RoutingCost::makeWeightFn(pkt), /*onlyBuilt=*/true);
+                                       RoutingCost::makeHopWeightFn(pkt), /*onlyBuilt=*/true);
 
             std::string pktTypeStr = EnumUtils::toString(pkt.type);
 
@@ -239,7 +239,7 @@ void Simulator::runScenarioSimulation(Graph& graph,
         std::cout << "  -> Ket qua dinh tuyen va truyen goi tin:\n";
         for (const Packet& pkt : packets) {
             PathResult path = dijkstra(snapshot, pkt.source, pkt.destination,
-                                       RoutingCost::makeWeightFn(pkt), /*onlyBuilt=*/true);
+                                       RoutingCost::makeHopWeightFn(pkt), /*onlyBuilt=*/true);
 
             std::string pktTypeStr = EnumUtils::toString(pkt.type);
 

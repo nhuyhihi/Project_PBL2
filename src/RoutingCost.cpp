@@ -13,7 +13,7 @@ double congestionPenalty(double load) {
     return 10.00;
 }
 
-double calculateRoutingCost(const Packet& packet, const Edge& edge) {
+double calculateRoutingCost(const Packet& packet, const Edge& edge, const Node& nextNode) {
     if (!edge.isUp) return Config::INF;
 
     int fragments = DelayModel::calcFragmentCount(packet.sizeBytes, edge.mtu, packet.canFragment);
@@ -33,18 +33,19 @@ double calculateRoutingCost(const Packet& packet, const Edge& edge) {
                             ? Config::SPEED_OF_LIGHT_AIR
                             : Config::SPEED_OF_LIGHT_FIBER;
     double dProp = DelayModel::calcPropagationDelay(edge.length, propSpeed);
+    double dProc = DelayModel::calcProcessingDelay(nextNode);
     double dQueue = edge.queueDelay * congestionPenalty(edge.currentLoad);
     double fragmentPenalty = (fragments > 1)
                                   ? (fragments - 1) * Config::FRAGMENT_PENALTY_PER_EXTRA
                                   : 0.0;
 
-    double cost = w->wTrans * dTrans + w->wProp * dProp + w->wQueue * dQueue + fragmentPenalty;
+    double cost = w->wTrans * dTrans + w->wProp * dProp + w->wProc * dProc + w->wQueue * dQueue + fragmentPenalty;
     return cost;
 }
 
-WeightFn makeWeightFn(const Packet& packet) {
-    return [packet](const Edge& e) {
-        return calculateRoutingCost(packet, e);
+HopWeightFn makeHopWeightFn(const Packet& packet) {
+    return [packet](const Edge& e, const Node& nextNode) {
+        return calculateRoutingCost(packet, e, nextNode);
     };
 }
 

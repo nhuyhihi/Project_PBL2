@@ -37,6 +37,10 @@ bool isPathValid(const Graph& g, const PathResult& path, bool onlyBuilt = true,
 // Giữ đường cũ nếu còn hợp lệ, ngược lại chạy lại Dijkstra để chuyển hướng hoặc DROP
 RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
                               int source, int destination,
+                              const HopWeightFn& weight, bool onlyBuilt = true);
+
+RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
+                              int source, int destination,
                               const WeightFn& weight, bool onlyBuilt = true);
 
 // Báo cáo tổng hợp sau một sự kiện thay đổi trạng thái cáp
@@ -58,6 +62,11 @@ struct FailureReport {
 };
 
 // Thực hiện trọn vẹn quy trình xử lý sự cố và đánh giá liên thông
+FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
+                                 const PathResult& oldPath,
+                                 int source, int destination,
+                                 const HopWeightFn& weight, bool onlyBuilt = true);
+
 FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
                                  const PathResult& oldPath,
                                  int source, int destination,

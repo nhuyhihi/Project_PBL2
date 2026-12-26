@@ -19,12 +19,13 @@ namespace Config {
     struct QoSWeight {
         double wTrans;
         double wProp;
+        double wProc;
         double wQueue;
     };
 
-    const QoSWeight QOS_WEIGHT_REAL_TIME = {1.0, 1.0, 4.0}; // Ưu tiên né nghẽn hàng đợi
-    const QoSWeight QOS_WEIGHT_BULK_DATA = {2.0, 1.0, 2.0}; // Ưu tiên băng thông và tải
-    const QoSWeight QOS_WEIGHT_CONTROL   = {1.0, 1.0, 1.0}; // Cân bằng các thành phần
+    const QoSWeight QOS_WEIGHT_REAL_TIME = {1.0, 1.0, 1.0, 4.0}; // Ưu tiên né nghẽn hàng đợi
+    const QoSWeight QOS_WEIGHT_BULK_DATA = {2.0, 1.0, 1.0, 2.0}; // Ưu tiên băng thông và tải
+    const QoSWeight QOS_WEIGHT_CONTROL   = {1.0, 1.0, 1.0, 1.0}; // Cân bằng các thành phần
 
     // Phạt thêm (giây) cho mỗi mảnh vượt quá 1 khi phải phân mảnh
     const double FRAGMENT_PENALTY_PER_EXTRA = 0.0003;

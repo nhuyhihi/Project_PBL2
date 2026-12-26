@@ -7,10 +7,16 @@
 
 // Thuật toán Dijkstra tìm đường đi ngắn nhất theo trọng số
 using WeightFn = std::function<double(const Edge&)>;
+using HopWeightFn = std::function<double(const Edge&, const Node&)>;
 
 double lengthWeight(const Edge& e);
 
-// Tìm đường đi rẻ nhất từ source đến destination (bỏ qua cạnh isUp = false)
+// Tìm đường đi rẻ nhất từ source đến destination theo trọng số cạnh và nút nhận (bỏ qua cạnh isUp = false)
+PathResult dijkstra(const Graph& g, int source, int destination,
+                     const HopWeightFn& weight,
+                     bool onlyBuilt = false);
+
+// Tìm đường đi rẻ nhất từ source đến destination theo trọng số cạnh (bỏ qua cạnh isUp = false)
 PathResult dijkstra(const Graph& g, int source, int destination,
                      const WeightFn& weight = lengthWeight,
                      bool onlyBuilt = false);
