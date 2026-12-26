@@ -6,5 +6,3 @@
 3 R4 ROUTER 4 0.0001
 4 H1 HOST 1 0.0
 5 H2 HOST 1 0.0
-# Dữ liệu kiểm thử Validation (Sẽ bị REJECT khi nạp)
-99 INVALID_NODE ROUTER -1 0.0001

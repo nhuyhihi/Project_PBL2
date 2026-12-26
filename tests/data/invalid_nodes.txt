@@ -1,0 +1,2 @@
+# Dữ liệu kiểm thử Validation: nút có totalPorts âm
+99 INVALID_NODE ROUTER -1 0.0001

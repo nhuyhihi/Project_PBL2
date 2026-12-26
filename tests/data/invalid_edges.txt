@@ -1,0 +1,2 @@
+# Dữ liệu kiểm thử Validation: cạnh có nút đích v không tồn tại (999)
+99 0 999 FIBER 500 1000 2000 1.0 1500 0.0 0.001
