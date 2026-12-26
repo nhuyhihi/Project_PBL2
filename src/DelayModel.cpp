@@ -37,15 +37,15 @@ namespace DelayModel {
     }
 
     int calcFragmentCount(int sizeBytes, int mtu, bool canFragment) {
+        if (sizeBytes < 20 || mtu < 20) return 0; // Gói IPv4 và MTU tối thiểu phải đủ 20B tiêu đề
         if (sizeBytes <= mtu) return 1;
         if (!canFragment) return 0; // DF bit is set, packet drops
 
-        int payload = mtu - 20;
-        if (payload <= 0) return 0;
+        int maxPayload = ((mtu - 20) / 8) * 8;
+        if (maxPayload < 8) return 0;
 
-        int n = sizeBytes / payload;
-        if (sizeBytes % payload != 0) n++;
-        return n;
+        int payloadBytes = sizeBytes - 20;
+        return (payloadBytes + maxPayload - 1) / maxPayload;
     }
 
     double calcProtocolOverhead(const Packet& packet, double oneWayDelay) {
@@ -64,8 +64,8 @@ namespace DelayModel {
         double baseDelay = calcBaseDelay(packet, edge, nextNode);
         if (baseDelay == Config::INF) return Config::INF;
 
-        double dTrans = calcTransmissionDelay(packet.sizeBytes, edge.bandwidthMbps);
-        return baseDelay + dTrans * (fragments - 1);
+        double extraHeaderDelay = calcTransmissionDelay((fragments - 1) * 20, edge.bandwidthMbps);
+        return baseDelay + extraHeaderDelay;
     }
 
 }

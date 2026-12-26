@@ -37,6 +37,10 @@ bool isValidEdge(const Edge& edge, const Graph& graph, std::string& reason) {
         reason = "mtu phải lớn hơn 0";
         return false;
     }
+    if (edge.mtu < 68) {
+        reason = "mtu phải lớn hơn hoặc bằng 68 Byte (giới hạn tối thiểu IPv4 theo RFC 791)";
+        return false;
+    }
     if (edge.currentLoad < 0 || edge.currentLoad > 1) {
         reason = "currentLoad phải nằm trong khoảng [0, 1]";
         return false;
@@ -47,6 +51,10 @@ bool isValidEdge(const Edge& edge, const Graph& graph, std::string& reason) {
 bool isValidPacket(const Packet& packet, std::string& reason) {
     if (packet.sizeBytes <= 0) {
         reason = "sizeBytes phải lớn hơn 0";
+        return false;
+    }
+    if (packet.sizeBytes < 20) {
+        reason = "sizeBytes phải lớn hơn hoặc bằng 20 Byte (tối thiểu 1 tiêu đề IPv4)";
         return false;
     }
     return true;
