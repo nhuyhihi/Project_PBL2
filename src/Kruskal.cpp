@@ -15,7 +15,7 @@ const char* toString(RejectReason r) {
     return "?";
 }
 
-// Sắp xếp cạnh theo chi phí tăng dần (ưu tiên id nhỏ hơn nếu bằng nhau)
+// Sắp xếp cạnh theo chi phí tăng dần
 bool compareEdges(const Edge& a, const Edge& b, const CostFn& cost) {
     const double ca = cost(a);
     const double cb = cost(b);
@@ -105,7 +105,7 @@ struct TreeIndex {
         }
     }
 
-    // Các cạnh cây trên đường u -> v (leo lên từ node sâu hơn cho đến khi gặp nhau)
+    // Các cạnh cây trên đường u -> v
     std::vector<int> pathEdges(int u, int v) const {
         std::vector<int> out;
         while (u != v) {
@@ -131,7 +131,7 @@ BackupResult selectBackupLinks(Graph& g, const MSTResult& mst, int k, const Cost
     TreeIndex tree(g, mst.edgeIds);
     std::unordered_map<int, bool> covered;   // cạnh cây nào đã có đường thay thế
 
-    // Ứng viên: chưa xây, đang up, hợp lệ về độ dài; sắp rẻ trước
+    // Lọc và sắp xếp các cạnh ứng viên
     std::vector<int> candidates;
     for (int id : g.edgeIds()) {
         const Edge& e = g.getEdge(id);

@@ -39,7 +39,7 @@ bool applyLinkEvent(Graph& g, EventType type, int edgeId) {
     switch (type) {
         case EventType::LINK_DOWN: return setLinkState(g, edgeId, false);
         case EventType::LINK_UP:   return setLinkState(g, edgeId, true);
-        default:                   return false;   // LOAD_UPDATE / DELAY_UPDATE không thuộc phần này
+        default:                   return false;
     }
 }
 
@@ -64,7 +64,7 @@ bool isPathValid(const Graph& g, const PathResult& path, bool onlyBuilt,
         if (!ok) {
             valid = false;
             if (brokenEdges) brokenEdges->push_back(edgeId);
-            else break;                       // không cần liệt kê thì dừng sớm
+            else break;
         }
     }
     return valid;
@@ -75,7 +75,6 @@ RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
                               const HopWeightFn& weight, bool onlyBuilt) {
     RerouteResult r;
 
-    // 1. Đường cũ còn đi được -> giữ nguyên (dây đứt nằm ngoài đường đi)
     if (isPathValid(g, oldPath, onlyBuilt, &r.brokenEdges)) {
         r.action = RerouteAction::KEEP;
         r.path   = oldPath;
@@ -83,7 +82,6 @@ RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
         return r;
     }
 
-    // 2. Đường cũ hỏng (hoặc trước đó đang không có đường) -> chạy lại Dijkstra
     PathResult newPath = dijkstra(g, source, destination, weight, onlyBuilt);
     if (newPath.reachable) {
         r.action = RerouteAction::REROUTED;
@@ -95,7 +93,6 @@ RerouteResult rerouteIfNeeded(const Graph& g, const PathResult& oldPath,
         return r;
     }
 
-    // 3. Không còn đường nào -> DROP, giải thích lý do
     r.action = RerouteAction::DROPPED;
     r.path   = PathResult{};
     if (!Connectivity::isConnected(g, source, destination, onlyBuilt)) {
@@ -125,7 +122,6 @@ FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
     rep.edgeId  = edgeId;
     rep.oldPath = oldPath;
 
-    // 1. Cập nhật trạng thái đóng/ngắt của liên kết
     if (g.hasEdge(edgeId)) {
         const Edge& e    = g.getEdge(edgeId);
         rep.u            = e.u;
@@ -135,7 +131,6 @@ FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
         rep.linkUpAfter  = g.getEdge(edgeId).isUp;
     }
 
-    // 2. Kiểm tra đường cũ và tái định tuyến nếu cần
     if (rep.applied) {
         rep.reroute = rerouteIfNeeded(g, oldPath, source, destination, weight, onlyBuilt);
     } else {
@@ -144,7 +139,6 @@ FailureReport handleFailureEvent(Graph& g, int edgeId, bool up,
         rep.reroute.reason = "Edge #" + std::to_string(edgeId) + " khong ton tai, bo qua su kien";
     }
 
-    // 3. Kiểm tra tính liên thông và tỷ lệ cặp nút liên lạc
     rep.sourceDestConnected = Connectivity::isConnected(g, source, destination, onlyBuilt);
     auto comps              = Connectivity::connectedComponents(g, onlyBuilt);
     rep.componentCount      = static_cast<int>(comps.size());

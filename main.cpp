@@ -193,7 +193,7 @@ Packet buildCurrentPacket(const AppState& appState, const std::vector<Packet>& p
     return pkt;
 }
 
-// Trả về thành phần liên thông lớn nhất gồm các cáp đang hoạt động (trạm ngoài tập này bị cô lập)
+// Thành phần liên thông lớn nhất trên cáp đang hoạt động
 std::unordered_set<int> mainNetworkNodes(const Graph& g, bool onlyBuilt) {
     std::unordered_set<int> best;
     for (const auto& comp : Connectivity::connectedComponents(g, onlyBuilt)) {
@@ -483,10 +483,10 @@ void updateRoutingPath(const Graph& g, const std::vector<Packet>& packets, AppSt
 
     Packet qosPkt = buildCurrentPacket(appState, packets, appState.selectedSrcNode, appState.selectedDstNode);
 
-    // Chạy Dijkstra với onlyBuiltLinks (mặc định true: chỉ đi trên cáp đã lắp đặt MST + Backup)
+    // Chỉ định tuyến trên cáp đã lắp đặt (mặc định)
     appState.currentPath = dijkstra(g, appState.selectedSrcNode, appState.selectedDstNode, qosPkt, appState.onlyBuiltLinks);
 
-    // Nếu vẫn liên thông nhưng gói DF vượt MTU thì xác định MTU nhỏ nhất để báo lỗi
+    // Xác định MTU nhỏ nhất nếu gói DF bị chặn
     if (!appState.currentPath.reachable && !qosPkt.canFragment &&
         Connectivity::isConnected(g, appState.selectedSrcNode, appState.selectedDstNode, appState.onlyBuiltLinks)) {
         appState.dropByMtu = true;
@@ -498,11 +498,11 @@ void updateRoutingPath(const Graph& g, const std::vector<Packet>& packets, AppSt
         }
     }
 
-    // Sử dụng Simulator::evaluatePacket (Read-Only, không cần copy Graph hay làm bẩn currentLoad)
+    // Đánh giá gói tin (read-only)
     appState.logicSimResult = Simulator::evaluatePacket(qosPkt, appState.currentPath, g);
     appState.hasRoutingInfo = true;
 
-    // Kiểm tra xem lộ trình có vừa tự động đổi hướng (Reroute) trên cùng cặp (Src, Dst) không
+    // Kiểm tra trạng thái tự động đổi hướng (Reroute)
     if (appState.lastRouteSrc == appState.selectedSrcNode &&
         appState.lastRouteDst == appState.selectedDstNode &&
         !appState.lastRouteNodes.empty() &&
@@ -551,7 +551,7 @@ void updateRoutingPath(const Graph& g, const std::vector<Packet>& packets, AppSt
 
 void applyScenarioToStep(Graph& workingGraph, const Graph& baseGraph, const CostModel& /*pricingModel*/,
                          const std::vector<Packet>& packets, const Scenario& scenario, int targetStep, AppState& appState) {
-    // Khôi phục từ baseGraph (đã có sẵn cờ isBuilt & isBackup của quy hoạch hạ tầng ban đầu)
+    // Khôi phục từ hạ tầng ban đầu
     workingGraph = baseGraph;
     if (targetStep >= 0 && targetStep < static_cast<int>(scenario.events.size())) {
         for (int i = 0; i <= targetStep; ++i) {
@@ -561,7 +561,7 @@ void applyScenarioToStep(Graph& workingGraph, const Graph& baseGraph, const Cost
             }
         }
     }
-    // Giữ nguyên quy hoạch hạ tầng ban đầu trên baseGraph khi chạy sự kiện kịch bản
+    // Giữ nguyên quy hoạch ban đầu khi chạy kịch bản
     if (appState.selectedDstNode == -1) {
         if (!packets.empty()) {
             appState.selectedSrcNode = packets.front().source;
@@ -571,10 +571,10 @@ void applyScenarioToStep(Graph& workingGraph, const Graph& baseGraph, const Cost
         }
     }
 
-    // Tự động cập nhật ngay lập tức lộ trình và độ trễ ở Lớp Logic
+    // Cập nhật lộ trình và độ trễ Lớp Logic
     updateRoutingPath(workingGraph, packets, appState);
 
-    // Tự động kích hoạt hoạt họa chấm chạy gói tin theo lộ trình mới
+    // Kích hoạt hoạt họa gói tin
     if (appState.currentPath.reachable && appState.currentPath.nodes.size() >= 2) {
         appState.activePackets.clear();
         PacketAnim p;
@@ -620,7 +620,7 @@ int main() {
     appState.reset(defaultNodeId);
     appState.statusMessage = "Sơ đồ khảo sát ban đầu. Bấm 'Chạy MST' để quy hoạch cáp hoặc chọn 'Lớp Logic'.";
 
-    // Tự động kiểm tra nếu có file lưu trạng thái mạng trước đó (data/saved_network.txt)
+    // Nạp trạng thái mạng đã lưu nếu có
     std::ifstream savedIn("data/saved_network.txt");
     if (savedIn.is_open()) {
         std::string line;
@@ -754,7 +754,7 @@ int main() {
             );
         }
 
-        // Nếu có từ 4 Router trở lên, tự động tách đường chéo thứ 2 (routerIds[1] - routerIds[3]) thành cung Bezier
+        // Tách đường chéo thứ 2 thành cung Bezier để tránh chồng lấp
         if (numRouters >= 4) {
             straightDiagU = routerIds[0];
             straightDiagV = routerIds[2];
@@ -807,7 +807,7 @@ int main() {
                     sf::Vector2f clickPos(static_cast<float>(mousePress->position.x), 
                                           static_cast<float>(mousePress->position.y));
 
-                    // 1. Chế độ Cắt Cáp hoặc Khôi Phục Cáp (CHỈ THAO TÁC TRÊN CÁP ĐÃ LẮP ĐẶT HỢP LỆ)
+                    // Cắt / khôi phục cáp đã lắp đặt
                     if ((appState.isCutModeActive || appState.isRestoreModeActive) && mousePress->button == sf::Mouse::Button::Left) {
                         int hitEdgeId = -1;
                         bool hitUnbuilt = false;
@@ -936,7 +936,7 @@ int main() {
         for (auto& pkt : appState.activePackets) {
             if (pkt.isDelivered || pkt.isBlocked) continue;
 
-            // Kiểm tra tức thì nếu sợi cáp gói tin ĐANG BAY TRÊN ĐÓ vừa bị cắt đứt giữa chừng
+            // Dừng gói tin nếu cáp đang bay bị cắt
             if (pkt.currentHopIndex < static_cast<int>(pkt.path.size()) - 1) {
                 int curU = pkt.path[pkt.currentHopIndex];
                 int curV = pkt.path[pkt.currentHopIndex + 1];
@@ -1059,7 +1059,7 @@ int main() {
             }
             ImGui::SameLine(0, 10.0f);
             if (ImGui::RadioButton("Lớp Logic", &appState.viewMode, 1)) {
-                // Chuyển sang Lớp Logic -> Tắt chế độ xem cây khung MST để đường định tuyến không bị đè
+                // Tắt chế độ xem MST khi sang Lớp Logic
                 appState.isMSTActive = false;
             }
 
@@ -1078,7 +1078,7 @@ int main() {
                     appState.sidebarMode = 0;
                     appState.switchTabRequested = true;
                     appState.requestedTab = 0;
-                    // Hiển thị quy hoạch gốc tính trên baseGraph, không ghi đè cờ isBuilt của workingGraph
+                    // Hiển thị quy hoạch gốc trên baseGraph
                     recordKruskalSteps(baseGraph, pricingModel, appState, /*updateGraphBuildFlags=*/false);
                     appState.currentKruskalStep = static_cast<int>(appState.kruskalHistory.size());
                     bool hasDownLink = false;
@@ -1224,7 +1224,7 @@ int main() {
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 6.0f));
 
             if (ImGui::Begin("##RoutingFloatingPill", nullptr, pillFlags)) {
-                // HÀNG 1: CHỌN NGUỒN, ĐÍCH, GÓI TIN PRESET, DỊCH VỤ QoS & NÚT GỬI GÓI TIN
+                // Hàng 1: chọn nguồn, đích, gói tin và gửi
                 ImGui::AlignTextToFramePadding();
                 ImGui::TextColored(ImVec4(0.12f, 0.46f, 0.85f, 1.0f), "Nguồn:");
                 ImGui::SameLine(0, 3.0f);
@@ -1311,7 +1311,7 @@ int main() {
                     ImGui::PopStyleColor(2);
                 }
 
-                // HÀNG 2: KẾT QUẢ ĐỊNH TUYẾN, ĐỘ TRỄ, PHÂN MẢNH MTU, TCP HANDSHAKE & REROUTE
+                // Hàng 2: kết quả định tuyến và độ trễ
                 std::string sN = workingGraph.getNode(appState.selectedSrcNode).name;
                 std::string dN = (appState.selectedDstNode != -1) ? workingGraph.getNode(appState.selectedDstNode).name : "";
                 Packet activePkt = buildCurrentPacket(appState, packets, appState.selectedSrcNode, appState.selectedDstNode);
@@ -1515,7 +1515,7 @@ int main() {
                         }
                         ImGui::EndChild();
 
-                        // NÚT XUẤT BÁO CÁO QUY HOẠCH CÁP (.TXT) PHỤC VỤ BÁO CÁO PBL2
+                        // Xuất báo cáo quy hoạch cáp (.txt)
                         ImGui::Spacing();
                         if (ImGui::Button(" [Xuất Báo Cáo Quy Hoạch Cáp] ", ImVec2(-1.0f, 28.0f))) {
                             std::filesystem::create_directories("data");
@@ -1589,7 +1589,7 @@ int main() {
                                     IOManager::loadScenario("data/scenarios/" + appState.scenarioFiles[i], appState.loadedScenario);
                                     appState.maxScenarioSteps = static_cast<int>(appState.loadedScenario.events.size());
                                     appState.currentScenarioStep = 0;
-                                    // Kịch bản mới: quên lộ trình của kịch bản cũ để không hiện nhầm nhãn REROUTE
+                                    // Reset lộ trình cũ khi đổi kịch bản
                                     appState.isRerouted = false;
                                     appState.previousRouteStr.clear();
                                     appState.lastRouteNodes.clear();
@@ -1802,7 +1802,7 @@ int main() {
                 }
             }
 
-            // Hào quang cam đánh dấu lộ trình định tuyến (chỉ hiển thị ở Lớp Logic)
+            // Đánh dấu lộ trình định tuyến ở Lớp Logic
             if (appState.viewMode == 1 && inRoutingPath && edge.isUp && appState.currentPath.reachable) {
                 sf::Color haloColor(245, 140, 20, 150);
                 float haloThickness = 8.5f;
@@ -1813,7 +1813,7 @@ int main() {
                 }
             }
 
-            // Màu lõi cáp theo trạng thái: đỏ (đứt), xanh lá (MST), xanh dương (dự phòng), xám (chưa lắp)
+            // Chọn màu cáp theo trạng thái
             sf::Color edgeColor(180, 190, 202, 140);
             float thickness = 2.0f;
 
@@ -1823,7 +1823,7 @@ int main() {
                 edgeColor = sf::Color(239, 68, 68, 255); // Cáp bị đứt: Đỏ rực
                 thickness = 2.8f;
             } else if (appState.viewMode == 0 && !appState.hasRunMST && !appState.isMSTActive) {
-                // Trạng thái khảo sát ban đầu trước khi bấm Chạy MST: hiển thị đồng nhất các tuyến tiềm năng
+                // Trạng thái khảo sát ban đầu trước khi chạy MST
                 edgeColor = sf::Color(100, 116, 139, 190);
                 thickness = 2.4f;
             } else if (appState.isMSTActive && appState.sidebarMode == 0) {
@@ -1854,7 +1854,7 @@ int main() {
                     thickness = 1.6f;
                 }
             } else {
-                // TẤT CẢ CÁC CHẾ ĐỘ CÒN LẠI: Lớp Logic, Mô phỏng Kịch Bản, hoặc Sau khi quy hoạch MST
+                // Các chế độ hiển thị sau quy hoạch / Lớp Logic
                 if (!Validation::isStaticFeasible(edge)) {
                     edgeColor = sf::Color(203, 213, 225, 80);
                     thickness = 1.2f;
@@ -1949,7 +1949,7 @@ int main() {
                     badgeBorder = sf::Color(148, 163, 184);
                     badgeTextColor = sf::Color(51, 65, 85);
                 } else if (appState.isMSTActive && appState.sidebarMode == 0 && appState.viewMode == 0) {
-                    // CHỈ KHI đang mở Tab Quy Hoạch Cáp (MST) ở Lớp Vật Lý mới hiển thị chi phí kVNĐ
+                    // Hiển thị chi phí ở tab Quy hoạch MST
                     badgeText = "";
                     double cost = pricingModel.calculateCablingCost(edge).total;
                     bool inMST = false;
@@ -1979,7 +1979,7 @@ int main() {
                         badgeTextColor = sf::Color(29, 78, 216);
                     }
                 } else {
-                    // Các chế độ khác hiển thị chiều dài (m) kèm tải hoặc độ trễ hàng đợi
+                    // Hiển thị chiều dài và tải/độ trễ
                     if (!edge.isBuilt || !Validation::isStaticFeasible(edge)) {
                         badgeText = std::to_string(static_cast<int>(edge.length)) + "m (Chưa lắp)";
                         badgeBg = sf::Color(248, 250, 252, 220);
@@ -2028,7 +2028,7 @@ int main() {
             bool isHovered = (nId == appState.hoveredNodeId);
             bool isolated = (mainNetDraw.count(nId) == 0);
 
-            // NẾU TRẠM BỊ CÔ LẬP KHỎI MẠNG CHÍNH: Vẽ viền đỏ cảnh báo và huy hiệu [CÔ LẬP]
+            // Cảnh báo trạm bị cô lập
             if (isolated) {
                 float haloR = isHost ? 28.0f : (NODE_RADIUS + 8.0f);
                 sf::CircleShape isoHalo(haloR);

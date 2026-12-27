@@ -30,7 +30,7 @@
 
 namespace {
 
-// Giống hệt hàm sinh đồ thị trong tests/benchmark_algorithms.cpp
+// Hàm sinh đồ thị mạng mở rộng
 Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
     std::mt19937 rng(seed);
     Graph g;
@@ -154,8 +154,7 @@ double pathPhysicalLength(const Graph& g, const PathResult& p) {
     return sum;
 }
 
-// Cô lập riêng tác động của hệ số phạt tắc nghẽn: giữ nguyên toàn bộ dTrans, dProp, dProc(nextNode),
-// queueDelay nền, bộ trọng số QoS và điều kiện MTU/phân mảnh, chỉ đặt k_tải = 1.0.
+// Hàm chi phí QoS không xét phạt tắc nghẽn (k_tải = 1.0)
 double qosNoCongestionWeight(const Packet& pkt, const Edge& e, const Node& nextNode) {
     if (!e.isUp) return Config::INF;
     int fragments = DelayModel::calcFragmentCount(pkt.sizeBytes, e.mtu, pkt.canFragment);
@@ -173,7 +172,7 @@ double qosNoCongestionWeight(const Packet& pkt, const Edge& e, const Node& nextN
                            : Config::SPEED_OF_LIGHT_FIBER;
     double dProp = DelayModel::calcPropagationDelay(e.length, propSpeed);
     double dProc = DelayModel::calcProcessingDelay(nextNode);
-    double dQueueBase = e.queueDelay; // k_tải = 1.0 (không nhân congestionPenalty)
+    double dQueueBase = e.queueDelay;
     double fragmentPenalty = (fragments > 1)
                                  ? (fragments - 1) * Config::FRAGMENT_PENALTY_PER_EXTRA
                                  : 0.0;
@@ -232,8 +231,7 @@ struct TreeIndexLite {
     }
 };
 
-// Chiến lược đối chứng: cùng tập ứng viên, cùng sắp xếp chi phí tăng dần,
-// cùng kiểm tra cổng và cùng thành phần liên thông, nhưng KHÔNG xét addsCoverage.
+// Chọn cáp dự phòng rẻ nhất (không xét addsCoverage)
 BackupResult selectCheapestBackupNoCoverage(Graph& g, const MSTResult& mst, int k, const CostFn& cost) {
     BackupResult result;
     result.treeEdges = static_cast<int>(mst.edgeIds.size());
@@ -446,7 +444,7 @@ int main() {
     reportTC("TC02", "Kiem tra chieu dai cap (TOO_LONG)", foundTooLong,
              "Edge #8 (COPPER 130m > 100m) bi loai voi ly do " + edge8Reason);
 
-    // TC03: Kiểm tra ràng buộc NO_PORT (đồ thị 3 nút A-B-C, B có totalPorts=1)
+    // TC03: Kiểm tra ràng buộc NO_PORT
     {
         Graph portGraph;
         Node a; a.id = 0; a.name = "A"; a.type = NodeType::ROUTER; a.totalPorts = 2; a.processingTime = 0.0001;
@@ -476,7 +474,7 @@ int main() {
         reportTC("TC03", "Kiem tra so cong thiet bi (NO_PORT)", tc03, oss.str());
     }
 
-    // Also note what happens on sample graph if Edge #10 (R2-H1, 50m) is added
+    // Ghi chú thêm khi thêm Edge #10 trên mạng mẫu
     {
         Graph gExtra = rawGraph;
         Edge e10; e10.id = 10; e10.u = 1; e10.v = 4; e10.mediaType = MediaType::COPPER;
@@ -524,7 +522,7 @@ int main() {
     const Packet& pkt4 = findPkt(4);
     const Packet& pkt6 = findPkt(6);
 
-    // In trước lộ trình & độ trễ thực tế của 4 gói đại diện với công thức mới
+    // Kết quả 4 gói tin đại diện
     std::cout << "\n[Ket qua thuc te 4 goi dai dien voi cong thuc moi (truoc TC05/TC06)]\n";
     for (int id : {0, 1, 4, 6}) {
         const Packet& px = findPkt(id);
@@ -548,7 +546,6 @@ int main() {
     SimulationResult s1 = Simulator::evaluatePacket(pkt1, p1, backupGraph);
 
     PathResult p6 = dijkstra(backupGraph, pkt6.source, pkt6.destination, pkt6, true);
-    // Đánh giá trực tiếp trên tuyến R1->R3->R4 (Edge #2, #3) để xác nhận failReason
     PathResult routeVia2;
     routeVia2.reachable = true;
     routeVia2.nodes = {0, 2, 3};
@@ -570,7 +567,7 @@ int main() {
         reportTC("TC05", "Kiem tra MTU, phan manh (Pkt#1) va co DF (Pkt#6)", tc05, oss.str());
     }
 
-    // TC06: Xử lý sự cố cắt cáp và tái định tuyến (chọn động cạnh thực sự nằm trên tuyến hiện tại)
+    // TC06: Cắt cáp và tái định tuyến
     {
         auto containsEdge = [](const PathResult& p, int eid) {
             return std::find(p.edges.begin(), p.edges.end(), eid) != p.edges.end();
@@ -644,7 +641,7 @@ int main() {
         reportTC("TC07", "Kiem tra lien thong khi co lap nut H1", tc07, oss.str());
     }
 
-    // TC08: Lưu và khôi phục trạng thái mạng (đúng format main.cpp)
+    // TC08: Lưu và khôi phục trạng thái mạng
     {
         const std::string tmpFile = "data/_test_saved_network.txt";
         Graph saveG = backupGraph;
@@ -689,7 +686,7 @@ int main() {
         reportTC("TC08", "Luu va khoi phuc trang thai mang", allMatch && tmpRemoved, oss.str());
     }
 
-    // Extra reference info for Pkt#0 and Pkt#4 baseline delays
+    // Tham chiếu mạng mẫu
     {
         PathResult p0 = dijkstra(backupGraph, pkt0.source, pkt0.destination, pkt0, true);
         SimulationResult s0 = Simulator::evaluatePacket(pkt0, p0, backupGraph);
@@ -706,7 +703,7 @@ int main() {
     std::cout << "  PHAN B: PHEP THU 1 - SO SANH THUAT TOAN DINH TUYEN (CUNG DO TRE)\n";
     std::cout << "====================================================================\n\n";
 
-    // Tinh huong 1A: Mang mau, nghen tren Edge #0 (R1-R2, tuyen ngan nhat theo khoang cach 900m)
+    // Tình huống 1A: Mạng mẫu, tăng tải Edge #0
     std::cout << "--- Tinh huong 1A: Mang mau, tang tai tren Edge #0 (R1-R2, duong khoang cach ngan nhat 900m) ---\n";
     for (double load : {0.0, 0.40, 0.85, 0.95, 1.00}) {
         Graph g = backupGraph;
@@ -717,7 +714,7 @@ int main() {
         runRoutingComparisonOnGraph(t.str(), g, 0, 3, pkt1);
     }
 
-    // Tinh huong 1B: Mang mau, dung kich ban data/scenarios/congestion.txt (Edge #2 R1-R3)
+    // Tình huống 1B: Kịch bản congestion.txt
     std::cout << "--- Tinh huong 1B: Mang mau, kich ban congestion.txt (Edge #2 R1-R3) ---\n";
     Scenario congScen;
     IOManager::loadScenario("data/scenarios/congestion.txt", congScen);
@@ -731,7 +728,7 @@ int main() {
         runRoutingComparisonOnGraph(t.str(), g, 0, 3, pkt1);
     }
 
-    // Tinh huong 1C: Mang mo rong (100 nut, 500 canh), MST + 10 cap du phong
+    // Tình huống 1C: Mạng mở rộng (100 nút, 500 cạnh)
     std::cout << "--- Tinh huong 1C: Mang mo rong (100 nut, 500 canh), MST + 10 cap du phong (0 -> 99) ---\n";
     {
         Graph g100 = generateValidNetworkGraph(100, 500, 20261130);
@@ -750,7 +747,7 @@ int main() {
         runRoutingComparisonOnGraph("100n - Trang thai nen", g100, 0, 99, rtPkt);
         runRoutingComparisonOnGraph("100n - Trang thai nen", g100, 0, 99, bulkPkt);
 
-        // Gay nghen tren 2 canh giua tuyen ngan nhat (0.95 va 1.00)
+        // Gây nghẽn trên 2 cạnh giữa tuyến
         if (shortestLen.edges.size() >= 2) {
             Graph gCong = g100;
             size_t mid1 = shortestLen.edges.size() / 3;

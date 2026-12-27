@@ -75,7 +75,7 @@ Packet makePacket(int sizeBytes, PacketType type = PacketType::CONTROL, bool can
 int main() {
     std::cout << "=== TEST DELAY MODEL, HOPWEIGHTFN & FAILURE HANDLER ===\n\n";
 
-    // 1. Kiểm thử biên calcFragmentCount (RFC 791, ranh giới 8 Byte)
+    // 1. Kiểm thử biên calcFragmentCount
     std::cout << "[1] Kiem thu bien calcFragmentCount:\n";
     auto checkFrag = [](int sizeBytes, int mtu, bool canFrag, int expected, const std::string& label) {
         int got = DelayModel::calcFragmentCount(sizeBytes, mtu, canFrag);
@@ -92,20 +92,17 @@ int main() {
     checkFrag(20, 20, false, 1, "S==MTU=20 (thu tu sizeBytes<=mtu)");
     checkFrag(3000, 1500, true, 3, "S=3000>1500");
     checkFrag(4500, 1500, true, 4, "S=4500>1500");
-    // MTU=1005 -> (1005-20)=985 -> P_max=floor(985/8)*8=984
     checkFrag(1004, 1005, true, 1, "MTU=1005, payload=984 (1 manh)");
     checkFrag(1006, 1005, true, 2, "MTU=1005, payload=986 (2 manh)");
     checkFrag(1988, 1005, true, 2, "MTU=1005, payload=1968=2*984 (2 manh)");
     checkFrag(1989, 1005, true, 3, "MTU=1005, payload=1969 (3 manh)");
-    // DF enabled
     checkFrag(3000, 1500, false, 0, "DF chan S=3000>1500");
     checkFrag(1501, 1500, false, 0, "DF chan S=1501>1500");
-    // Biên không hợp lệ
     checkFrag(19, 1500, true, 0, "S=19<20");
     checkFrag(20, 19, true, 0, "MTU=19<20");
     checkFrag(30, 24, true, 0, "P_max<8 khi phai phan manh");
 
-    // 2. Kiểm thử calculateHopDelay (chỉ cộng thời gian truyền (N-1)*20B header phát sinh)
+    // 2. Kiểm thử calculateHopDelay
     std::cout << "\n[2] Kiem thu calculateHopDelay (khong tinh trung dTrans, khong cong dProc cho manh):\n";
     {
         Node nextN = makeNode(1, "R2", 0.00012);
@@ -127,7 +124,7 @@ int main() {
         check("calculateHopDelay(500B, 1 manh) = base", approxEq(got500, base500));
     }
 
-    // 3. Kiểm thử HopWeightFn & Dijkstra theo 2 chiều (1 chặng)
+    // 3. Kiểm thử HopWeightFn & Dijkstra (1 chặng, 2 chiều)
     std::cout << "\n[3] Kiem thu HopWeightFn & Dijkstra (2 chieu, nhieu chang, FailureHandler):\n";
     {
         Graph g;
@@ -150,7 +147,7 @@ int main() {
               fwd.reachable && rev.reachable && approxEq(diff, 0.00005), oss.str());
     }
 
-    // 4. Kiểm thử nhiều chặng: cộng dProc đúng nút nhận của từng chặng, không cộng nút nguồn
+    // 4. Kiểm thử nhiều chặng
     {
         Graph g;
         Node a = makeNode(0, "A", 0.00010);
@@ -176,17 +173,16 @@ int main() {
               res.reachable && approxEq(res.totalCost, expected), oss.str());
     }
 
-    // 5. Kiểm thử FailureHandler (rerouteIfNeeded & handleFailureEvent) gọi đúng overload HopWeightFn
+    // 5. Kiểm thử FailureHandler với HopWeightFn
     {
         Graph g;
         Node s = makeNode(0, "S", 0.0001);
-        Node m1 = makeNode(1, "M1", 0.0001); // nhanh nhất
-        Node m2 = makeNode(2, "M2", 0.0005); // trung bình
-        Node m3 = makeNode(3, "M3", 0.0009); // chậm nhất
+        Node m1 = makeNode(1, "M1", 0.0001);
+        Node m2 = makeNode(2, "M2", 0.0005);
+        Node m3 = makeNode(3, "M3", 0.0009);
         Node t = makeNode(4, "T", 0.0001);
         g.addNode(s); g.addNode(m1); g.addNode(m2); g.addNode(m3); g.addNode(t);
 
-        // Các cạnh có thông số hoàn toàn giống nhau -> chỉ dProc(nextNode) quyết định tuyến
         g.addEdge(makeEdge(0, 0, 1)); g.addEdge(makeEdge(1, 1, 4));
         g.addEdge(makeEdge(2, 0, 2)); g.addEdge(makeEdge(3, 2, 4));
         g.addEdge(makeEdge(4, 0, 3)); g.addEdge(makeEdge(5, 3, 4));

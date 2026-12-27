@@ -32,16 +32,11 @@ struct DatasetInfo {
     int dstNode = 0;
 };
 
-// Tạo đồ thị mạng mở rộng có chủ đích:
-// - Đảm bảo liên thông bằng cây khung cơ sở có độ sâu thực tế
-// - Không có cạnh khuyên (u == v), không trùng cạnh
-// - Đảm bảo totalPorts >= degree(u) cho mọi nút
-// - Chiều dài cáp nằm trong giới hạn maxSegmentLength của từng loại cáp
+// Sinh đồ thị mạng mở rộng hợp lệ và liên thông
 Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
     std::mt19937 rng(seed);
     Graph g;
 
-    // Khởi tạo tạm các nút (totalPorts sẽ được cập nhật theo bậc thực tế)
     for (int i = 0; i < numNodes; ++i) {
         Node n;
         n.id = i;
@@ -67,7 +62,7 @@ Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
         return true;
     };
 
-    // Bước 1: Tạo V - 1 cạnh cây khung liên thông (giới hạn khoảng cách chỉ số để đồ thị có nhiều chặng)
+    // Tạo cây khung liên thông
     const int window = std::max(5, numNodes / 15);
     for (int i = 1; i < numNodes; ++i) {
         int low = std::max(0, i - window);
@@ -76,7 +71,7 @@ Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
         addUniquePair(p, i);
     }
 
-    // Bước 2: Sinh thêm các cạnh ngẫu nhiên cho đủ numEdges (tránh nối trực tiếp 0 và numNodes - 1)
+    // Thêm cạnh ngẫu nhiên
     std::uniform_int_distribution<int> nodeDist(0, numNodes - 1);
     while (static_cast<int>(edgePairs.size()) < numEdges) {
         int u = nodeDist(rng);
@@ -87,7 +82,7 @@ Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
         addUniquePair(u, v);
     }
 
-    // Đếm bậc của từng đỉnh để thiết lập totalPorts >= degree(u)
+    // Gán totalPorts >= degree(u)
     std::vector<int> degree(numNodes, 0);
     for (const auto& pr : edgePairs) {
         degree[pr.first]++;
@@ -97,7 +92,7 @@ Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
         g.getNode(i).totalPorts = std::max(4, degree[i] + 2);
     }
 
-    // Bước 3: Khởi tạo thông số vật lý hợp lệ cho từng cạnh
+    // Khởi tạo thông số cạnh (80% quang, 20% đồng)
     std::uniform_real_distribution<double> fiberLenDist(100.0, 1600.0);
     std::uniform_real_distribution<double> copperLenDist(20.0, 90.0);
     std::uniform_real_distribution<double> terrainDist(1.0, 1.5);
@@ -109,7 +104,6 @@ Graph generateValidNetworkGraph(int numNodes, int numEdges, uint32_t seed) {
         e.u = edgePairs[id].first;
         e.v = edgePairs[id].second;
 
-        // 80% cáp quang, 20% cáp đồng (đều thỏa mãn length <= maxSegmentLength)
         if (id % 5 != 0) {
             e.mediaType = MediaType::FIBER;
             e.length = std::round(fiberLenDist(rng));
@@ -174,7 +168,7 @@ int main() {
         return costModel.calculateCablingCost(e).total;
     };
 
-    // Cấu hình gói tin chuẩn (tương đương Pkt #0 trong data/packets.txt)
+    // Gói tin chuẩn (Pkt #0)
     Packet pkt;
     pkt.id = 0;
     pkt.sizeBytes = 500;
@@ -186,7 +180,7 @@ int main() {
 
     std::vector<DatasetInfo> datasets;
 
-    // 1. Mạng mẫu gốc từ tệp dữ liệu của đề tài (6 nút, 9 cạnh)
+    // Mạng mẫu (6 nút, 9 cạnh)
     {
         DatasetInfo d;
         d.name = "Mang mau (6, 9)";
@@ -205,7 +199,7 @@ int main() {
         datasets.push_back(std::move(d));
     }
 
-    // 2. Các bộ dữ liệu mở rộng
+    // Các bộ dữ liệu mở rộng
     const std::vector<std::pair<int, int>> scales = {
         {100, 500},
         {500, 2500},
@@ -258,17 +252,16 @@ int main() {
     std::cout << "========================================================================================\n\n";
 
     for (auto& ds : datasets) {
-        // Quyết định hệ số batch cho đồ thị nhỏ để giảm sai số độ phân giải đồng hồ
         const int batchSize = (ds.actualV <= 10) ? 200 : ((ds.actualV <= 100) ? 20 : 5);
 
-        // Kiểm tra tính hợp lệ của kết quả thuật toán trên bộ dữ liệu trước khi đo
+        // Chạy kiểm tra trước khi đo
         Graph verifyGraph = ds.baseGraph;
         std::vector<Rejection> verifyRej;
         MSTResult mstVerify = buildMST(verifyGraph, costFn, &verifyRej);
-        Graph postMstTemplate = verifyGraph; // Đồ thị ngay sau khi chạy buildMST (chưa chọn backup)
+        Graph postMstTemplate = verifyGraph;
 
         BackupResult backupVerify = selectBackupLinks(verifyGraph, mstVerify, DEFAULT_BACKUP_LINKS, costFn);
-        Graph postBackupTemplate = verifyGraph; // Đồ thị đã có MST + Backup (dùng cho Dijkstra và BFS)
+        Graph postBackupTemplate = verifyGraph;
 
         PathResult pathVerify = dijkstra(postBackupTemplate, ds.srcNode, ds.dstNode, weightFn, true);
         auto compsVerify = Connectivity::connectedComponents(postBackupTemplate, true);
@@ -308,9 +301,7 @@ int main() {
                   << " (kich thuoc TP1 = " << (compsVerify.empty() ? 0 : compsVerify[0].size()) << ")\n";
         std::cout << "  + Cau hinh do       : batchSize = " << batchSize << " lan goi / 1 luot do\n\n";
 
-        // -----------------------------------------------------------------
-        // 1. Đo hàm buildMST
-        // -----------------------------------------------------------------
+        // Đo buildMST
         {
             Graph work = ds.baseGraph;
             std::vector<Rejection> rej;
@@ -322,7 +313,6 @@ int main() {
             std::vector<double> samples;
             samples.reserve(MEASURED_RUNS);
             for (int m = 0; m < MEASURED_RUNS; ++m) {
-                // buildMST gọi g.resetBuildState() và rejections->clear() ngay ở đầu hàm
                 auto t0 = Clock::now();
                 for (int b = 0; b < batchSize; ++b) {
                     MSTResult r = buildMST(work, costFn, &rej);
@@ -340,11 +330,7 @@ int main() {
                       << " us | Max = " << std::setw(8) << st.maxUs << " us\n";
         }
 
-        // -----------------------------------------------------------------
-        // 2. Đo hàm selectBackupLinks
-        // Chuẩn bị trước mảng batchSize bản sao của postMstTemplate ngoài đồng hồ đo
-        // để mỗi lần gọi đều nhận đúng trạng thái ngay sau buildMST
-        // -----------------------------------------------------------------
+        // Đo selectBackupLinks
         {
             for (int w = 0; w < WARMUP_RUNS; ++w) {
                 Graph gCopy = postMstTemplate;
@@ -373,9 +359,7 @@ int main() {
                       << " us | Max = " << std::setw(8) << st.maxUs << " us\n";
         }
 
-        // -----------------------------------------------------------------
-        // 3. Đo hàm dijkstra (trên hạ tầng đã lắp đặt onlyBuilt = true)
-        // -----------------------------------------------------------------
+        // Đo dijkstra
         {
             for (int w = 0; w < WARMUP_RUNS; ++w) {
                 PathResult pr = dijkstra(postBackupTemplate, ds.srcNode, ds.dstNode, weightFn, true);
@@ -402,9 +386,7 @@ int main() {
                       << " us | Max = " << std::setw(8) << st.maxUs << " us\n";
         }
 
-        // -----------------------------------------------------------------
-        // 4. Đo hàm connectedComponents (BFS kiểm tra liên thông trên hạ tầng đã lắp đặt)
-        // -----------------------------------------------------------------
+        // Đo connectedComponents (BFS)
         {
             for (int w = 0; w < WARMUP_RUNS; ++w) {
                 auto comps = Connectivity::connectedComponents(postBackupTemplate, true);
@@ -434,7 +416,7 @@ int main() {
         summaryRows.push_back(row);
     }
 
-    // In bảng tổng hợp theo Trung vị (Median) để số liệu ổn định tuyệt đối và dễ đưa vào báo cáo
+    // Bảng tổng hợp theo trung vị (Median)
     auto fmtCell = [](const Stats& s) {
         std::ostringstream oss;
         oss << std::fixed << std::setprecision(2) << s.medianUs << " us";
