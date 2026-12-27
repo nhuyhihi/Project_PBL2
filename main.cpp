@@ -1330,7 +1330,9 @@ int main() {
                         appState.logicSimResult.totalDelay * 1000.0,
                         appState.currentPath.hopCount,
                         appState.logicSimResult.fragmentCount,
-                        (activePkt.protocol == Protocol::TCP && activePkt.newConnection) ? " | TCP+RTT" : " | UDP");
+                        (activePkt.protocol == Protocol::TCP)
+                            ? (activePkt.newConnection ? " | TCP+RTT" : " | TCP")
+                            : " | UDP");
 
                     if (appState.isRerouted) {
                         ImGui::SameLine(0, 8.0f);
